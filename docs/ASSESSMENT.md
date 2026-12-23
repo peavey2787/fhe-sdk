@@ -111,3 +111,18 @@ BFV/CKKS crate.
    tests, docs with `-D warnings`, `cargo deny`, `cargo audit`. *(done)*
 6. Not done / future: GPU backend (needs CUDA hardware to validate), WASM client crate,
    BFV sibling crate (only if a real use case needs SIMD batching), external audit.
+
+## 7. Re-assessment after implementation (2026-12-22)
+
+Section 3 overstates the gap. Each addition is a few lines of discipline over TFHE-rs
+(`with_custom_parameters`, tag comparison, `safe_deserialize_conformant`), and TFHE-rs already
+separates `ClientKey` from `ServerKey`. Benchmarks show no performance difference either way.
+Conclusions:
+
+* For one application owning both sides, TFHE-rs used directly is a sound choice.
+* The SDK is justified only by (a) a simpler default API for developers who should not need to
+  learn FHE key roles to encrypt a value, and (b) shared formats and checks when several
+  components exchange FHE objects (`fhe-envelope`).
+* Next step: the default facade described in [ARCHITECTURE.md](ARCHITECTURE.md), layered over the
+  current types, which become the advanced API. Until it exists, the SDK's value over TFHE-rs is
+  modest.

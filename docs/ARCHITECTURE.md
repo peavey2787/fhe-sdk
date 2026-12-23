@@ -72,6 +72,36 @@ The evaluator-side types have no field, method or constructor that yields secret
 * **Accountable state**: ciphertext envelopes can be committed to like any other bytes; FHE adds
   no accountability by itself.
 
+## Planned default facade (not implemented)
+
+Today every caller manages `ClientKeys`, `ServerKeyPackage`, `Evaluator` and `Ciphertext<T>`
+directly. That is the right **advanced** API, but too much for ordinary use. The planned
+change adds one facade type over these, so the common path looks like:
+
+```text
+let fhe = Fhe::new(Profile::Integer2x2Tuniform128)?;   // or a documented Fhe::recommended()
+let ct  = fhe.encrypt(42u32)?;
+let out = fhe.evaluate(|x| x * 2u32, &ct)?;            // local evaluation, key held internally
+let v: u32 = fhe.decrypt(&out)?;
+let evk  = fhe.export_evaluation_key()?;               // bytes for a remote evaluator
+let ct2  = fhe.import_ciphertext(&bytes)?;
+let wire = fhe.serialize(&ct)?;
+```
+
+Rules for the facade:
+
+* It is a facade over the existing types, not a parallel implementation; the key-binding,
+  limit and conformance checks stay where they are.
+* Plaintext types are inferred (`u8..u64`, `i8..i64`, `bool`) instead of written as
+  `Ciphertext<FheUint32>`; the typed API stays available for advanced use.
+* No silent parameter choice: a profile is named, or a documented `recommended()` constructor
+  states which one it uses.
+* The facade that owns the secret key may evaluate locally for single-owner use. Remote
+  evaluation still goes through `export_evaluation_key()`; the remote side uses an
+  evaluation-only facade that cannot hold a secret key. The client/evaluator split stays real in
+  the types, only hidden from the default path.
+* TFHE-rs operators remain reachable inside `evaluate` closures, so no capability is lost.
+
 ## Extension points (not implemented)
 
 * GPU: TFHE-rs `gpu` feature with a `CudaServerKey`-based evaluator. Not shipped because it cannot

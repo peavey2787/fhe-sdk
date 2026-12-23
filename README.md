@@ -25,7 +25,35 @@ abstraction is not justified. What the SDK adds over using TFHE-rs directly:
 Everything else (operators, comparisons, `if_then_else`, casts, …) is TFHE-rs's own API, used on
 the native types that `Evaluation::input` returns.
 
-## Usage
+**Honest scope.** Each addition above is a few lines of discipline on top of TFHE-rs, not a
+capability TFHE-rs lacks. For a single application that owns both sides, using TFHE-rs directly
+with explicit parameters, tag checks and `safe_deserialize_conformant` is a reasonable choice.
+The SDK is meant to earn its place through a simpler default API (below) and shared conventions
+across components that exchange FHE objects. See [docs/ASSESSMENT.md §7](docs/ASSESSMENT.md).
+
+## Planned default API (not yet implemented)
+
+Ordinary use should not require understanding client keys, server-key packages or typed
+ciphertext wrappers. The planned facade gives a simple surface by default; today's types remain
+the advanced API.
+
+| Planned call | Purpose |
+|---|---|
+| `fhe.encrypt(data)` | Encrypt data |
+| `fhe.decrypt(ciphertext)` | Decrypt data |
+| `fhe.evaluate(...)` | Perform encrypted computations |
+| `fhe.export_evaluation_key()` | Export material for remote computation |
+| `fhe.import_ciphertext(...)` | Import encrypted data |
+| `fhe.serialize(...)` | Serialize encrypted objects |
+
+The client/evaluator split becomes an internal concept and an advanced API rather than a
+prerequisite. Constraints the facade keeps: the profile is still named explicitly (a documented
+"recommended" constructor, never a silent default); a facade that holds the secret key and
+evaluates locally is for single-owner use, while remote evaluation still means exporting the
+evaluation key to a process that never receives the secret key. Design notes:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#planned-default-facade-not-implemented).
+
+## Current API (advanced)
 
 ```rust
 use fhe_tfhe::{Ciphertext, ClientKeys, Limits, Profile, ServerKeyPackage};
