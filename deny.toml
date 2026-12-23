@@ -1,0 +1,43 @@
+# Licence, source and advisory policy. Every exception is a recorded decision; see
+# docs/SECURITY.md ("Licensing"). None suppresses a finding.
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+# Accepted "unmaintained" notices (not vulnerabilities), both only via pinned TFHE-rs 1.9.0;
+# mirrored in .cargo/audit.toml and docs/SECURITY.md. Remove when TFHE-rs drops them.
+ignore = [
+    { id = "RUSTSEC-2025-0141", reason = "bincode 1.x underlies TFHE-rs safe serialization" },
+    { id = "RUSTSEC-2024-0436", reason = "paste is a proc-macro used by TFHE-rs and pulp" },
+]
+
+[licenses]
+confidence-threshold = 0.9
+allow = [
+    "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause",
+    "ISC", "Zlib", "Unicode-3.0", "CC0-1.0", "BSL-1.0", "Unlicense",
+]
+exceptions = [
+    # First-party crates.
+    { allow = ["GPL-2.0-or-later"], crate = "fhe-envelope" },
+    { allow = ["GPL-2.0-or-later"], crate = "fhe-tfhe" },
+    # Zama TFHE-rs: BSD-3-Clause-Clear grants no patent rights; Zama's patent terms apply to
+    # commercial use (docs/SECURITY.md). Listed per crate so new Zama crates need a decision.
+    { allow = ["BSD-3-Clause-Clear"], crate = "tfhe" },
+    { allow = ["BSD-3-Clause-Clear"], crate = "tfhe-csprng" },
+    { allow = ["BSD-3-Clause-Clear"], crate = "tfhe-fft" },
+    { allow = ["BSD-3-Clause-Clear"], crate = "tfhe-ntt" },
+    { allow = ["BSD-3-Clause-Clear"], crate = "tfhe-safe-serialize" },
+    { allow = ["BSD-3-Clause-Clear"], crate = "tfhe-versionable" },
+    { allow = ["BSD-3-Clause-Clear"], crate = "tfhe-versionable-derive" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"

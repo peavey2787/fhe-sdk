@@ -1,0 +1,8 @@
+# Both are "unmaintained" notices, not vulnerabilities, reached only through the pinned TFHE-rs
+# 1.9.0. Each is accepted explicitly, by ID, and documented in docs/SECURITY.md; any other
+# advisory or warning still fails `cargo audit`. Same decision as zk-sdk.
+[advisories]
+ignore = [
+  "RUSTSEC-2025-0141", # bincode 1.x: TFHE-rs safe serialization is built on it
+  "RUSTSEC-2024-0436", # paste: proc-macro only, via TFHE-rs / pulp
+]

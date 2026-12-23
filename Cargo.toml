@@ -1,0 +1,38 @@
+[workspace]
+members = ["crates/fhe-envelope", "crates/fhe-tfhe"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+rust-version = "1.91.1"
+repository = "https://github.com/peavey2787/fhe-sdk"
+
+[workspace.dependencies]
+fhe-envelope = { path = "crates/fhe-envelope", version = "0.1.0" }
+# Exact pin: parameter sets and serialization formats are part of the security surface.
+# Upgrading is a deliberate change that must re-run the compatibility vectors in testdata/.
+tfhe = { version = "=1.9.0", default-features = false, features = ["integer"] }
+thiserror = "2.0"
+zeroize = "1.8"
+getrandom = "0.3"
+serde = "1.0"
+criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+warnings = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }
+cognitive_complexity = "deny"
+
+# TFHE-rs is unusably slow without optimisation; keep workspace crates in fast debug builds.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.bench]
+debug = false
