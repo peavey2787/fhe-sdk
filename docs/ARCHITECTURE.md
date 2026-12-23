@@ -11,6 +11,7 @@ fhe-sdk/
 ├── crates/fhe-envelope   framing only: magic, version, scheme, kind, value type, profile, key id,
 │                         bounded payload. Depends on thiserror only. No cryptography.
 └── crates/fhe-tfhe       the TFHE facade
+    ├── facade/           default API: Fhe (owner), FheEvaluator (remote), Plaintext
     ├── profile.rs        Profile (pinned TFHE-rs parameter constant) + ProfileInfo metadata
     ├── binding.rs        (profile, key id) binding, TFHE-rs tag <-> KeyId, random key ids
     ├── client.rs         ClientKeys: keygen, encrypt, decrypt, server-key derivation,
@@ -72,35 +73,23 @@ The evaluator-side types have no field, method or constructor that yields secret
 * **Accountable state**: ciphertext envelopes can be committed to like any other bytes; FHE adds
   no accountability by itself.
 
-## Planned default facade (not implemented)
+## Default facade
 
-Today every caller manages `ClientKeys`, `ServerKeyPackage`, `Evaluator` and `Ciphertext<T>`
-directly. That is the right **advanced** API, but too much for ordinary use. The planned
-change adds one facade type over these, so the common path looks like:
+`src/facade/` puts a simple API over the advanced types; it is not a parallel implementation, so
+key-binding, limit and conformance checks apply unchanged.
 
-```text
-let fhe = Fhe::new(Profile::Integer2x2Tuniform128)?;   // or a documented Fhe::recommended()
-let ct  = fhe.encrypt(42u32)?;
-let out = fhe.evaluate(|x| x * 2u32, &ct)?;            // local evaluation, key held internally
-let v: u32 = fhe.decrypt(&out)?;
-let evk  = fhe.export_evaluation_key()?;               // bytes for a remote evaluator
-let ct2  = fhe.import_ciphertext(&bytes)?;
-let wire = fhe.serialize(&ct)?;
-```
-
-Rules for the facade:
-
-* It is a facade over the existing types, not a parallel implementation; the key-binding,
-  limit and conformance checks stay where they are.
-* Plaintext types are inferred (`u8..u64`, `i8..i64`, `bool`) instead of written as
-  `Ciphertext<FheUint32>`; the typed API stays available for advanced use.
-* No silent parameter choice: a profile is named, or a documented `recommended()` constructor
-  states which one it uses.
-* The facade that owns the secret key may evaluate locally for single-owner use. Remote
-  evaluation still goes through `export_evaluation_key()`; the remote side uses an
-  evaluation-only facade that cannot hold a secret key. The client/evaluator split stays real in
-  the types, only hidden from the default path.
-* TFHE-rs operators remain reachable inside `evaluate` closures, so no capability is lost.
+* `Fhe` owns a `ClientKeys`. `encrypt`/`decrypt` infer the TFHE-rs type from the plaintext
+  (`Plaintext` trait, `Encrypted<P>` = `Ciphertext<P::Encrypted>`). `map`, `combine` and
+  `evaluate` run locally on an evaluator derived lazily from the key set (`OnceLock`), so
+  callers who never compute never pay for server-key derivation.
+* `FheEvaluator` is the evaluation-only side, built from `export_evaluation_key()` bytes. It
+  holds an `Evaluator` and `Limits` and nothing secret. `Fhe` delegates its local computation
+  to an internal `FheEvaluator`, so both sides share one code path.
+* No silent parameter choice: `Fhe::recommended()` documents the profile it uses;
+  `Fhe::new(profile)` pins one explicitly.
+* The client/evaluator split stays real in the types; the facade only hides it from the
+  default path. Local evaluation in the key owner's process is for single-owner use.
+* Closures receive native TFHE-rs types, so no TFHE-rs capability is lost.
 
 ## Extension points (not implemented)
 

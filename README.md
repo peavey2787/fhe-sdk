@@ -26,34 +26,51 @@ Everything else (operators, comparisons, `if_then_else`, casts, …) is TFHE-rs'
 the native types that `Evaluation::input` returns.
 
 **Honest scope.** Each addition above is a few lines of discipline on top of TFHE-rs, not a
-capability TFHE-rs lacks. For a single application that owns both sides, using TFHE-rs directly
-with explicit parameters, tag checks and `safe_deserialize_conformant` is a reasonable choice.
-The SDK is meant to earn its place through a simpler default API (below) and shared conventions
-across components that exchange FHE objects. See [docs/ASSESSMENT.md §7](docs/ASSESSMENT.md).
+capability TFHE-rs lacks. The SDK's main value is the simple default API below, plus shared
+conventions across components that exchange FHE objects. For one application that owns both
+sides and is comfortable with TFHE-rs's key roles, TFHE-rs directly is also a sound choice. See
+[docs/ASSESSMENT.md §7](docs/ASSESSMENT.md).
 
-## Planned default API (not yet implemented)
+## Default API
 
-Ordinary use should not require understanding client keys, server-key packages or typed
-ciphertext wrappers. The planned facade gives a simple surface by default; today's types remain
-the advanced API.
+No key roles to learn: one `Fhe` object encrypts, computes and decrypts. Plaintext types are
+inferred.
 
-| Planned call | Purpose |
+```rust
+use fhe_tfhe::{Fhe, FheEvaluator};
+
+let fhe = Fhe::recommended()?;                       // documented profile, never a silent default
+let a = fhe.encrypt(20u32);
+let b = fhe.encrypt(22u32);
+let sum = fhe.combine(&a, &b, |a, b| a + b)?;        // local computation
+assert_eq!(fhe.decrypt(&sum)?, 42);
+
+// Someone else computes; they never receive the secret key.
+let remote = FheEvaluator::from_evaluation_key(&fhe.export_evaluation_key()?)?;
+let input = remote.import_ciphertext::<u32>(&fhe.serialize(&a)?)?;
+let reply = remote.serialize(&remote.map(&input, |x| x * 2u32)?)?;
+assert_eq!(fhe.decrypt(&fhe.import_ciphertext::<u32>(&reply)?)?, 40);
+```
+
+| Call | Purpose |
 |---|---|
-| `fhe.encrypt(data)` | Encrypt data |
-| `fhe.decrypt(ciphertext)` | Decrypt data |
-| `fhe.evaluate(...)` | Perform encrypted computations |
-| `fhe.export_evaluation_key()` | Export material for remote computation |
-| `fhe.import_ciphertext(...)` | Import encrypted data |
-| `fhe.serialize(...)` | Serialize encrypted objects |
+| `Fhe::recommended()` / `Fhe::new(profile)` | Create a key set |
+| `fhe.encrypt(value)` / `fhe.decrypt(&ct)` | Encrypt / decrypt (`bool`, `u8`..`u64`, `i8`..`i64`) |
+| `fhe.map` / `fhe.combine` / `fhe.evaluate` | Encrypted computation on one, two or any number of inputs |
+| `fhe.export_evaluation_key()` | Public material for remote computation |
+| `FheEvaluator::from_evaluation_key(bytes)` | Remote, evaluation-only side |
+| `import_ciphertext::<T>(bytes)` / `serialize(&ct)` | Transport and storage |
+| `fhe.export_secret()` / `Fhe::from_secret(bytes)` | Persist the key set (secret; encrypt at rest) |
 
-The client/evaluator split becomes an internal concept and an advanced API rather than a
-prerequisite. Constraints the facade keeps: the profile is still named explicitly (a documented
-"recommended" constructor, never a silent default); a facade that holds the secret key and
-evaluates locally is for single-owner use, while remote evaluation still means exporting the
-evaluation key to a process that never receives the secret key. Design notes:
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#planned-default-facade-not-implemented).
+Closures receive native TFHE-rs types, so every TFHE-rs operator (comparisons, `if_then_else`,
+shifts, casts, …) is available. Computing locally with `Fhe` is for a single owner; the
+evaluation key is derived on first use (seconds). Large computations on an 8-core desktop take
+seconds per multiplication: see [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-## Current API (advanced)
+## Advanced API
+
+For callers that manage key distribution and roles themselves; the default API is a facade
+over these types and applies the same checks.
 
 ```rust
 use fhe_tfhe::{Ciphertext, ClientKeys, Limits, Profile, ServerKeyPackage};
@@ -73,7 +90,8 @@ let doubled = evaluator.evaluate(|e| e.output(e.input(&a)? * 2u32))?;
 assert_eq!(client.decrypt(&doubled)?, 40);
 ```
 
-Runnable examples: `cargo run --release -p fhe-tfhe --example client_server`.
+Runnable examples: `cargo run --release -p fhe-tfhe --example quickstart` (default API) and
+`--example client_server` (advanced API).
 
 ## Layout
 

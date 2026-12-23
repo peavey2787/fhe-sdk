@@ -123,6 +123,6 @@ Conclusions:
 * The SDK is justified only by (a) a simpler default API for developers who should not need to
   learn FHE key roles to encrypt a value, and (b) shared formats and checks when several
   components exchange FHE objects (`fhe-envelope`).
-* Next step: the default facade described in [ARCHITECTURE.md](ARCHITECTURE.md), layered over the
-  current types, which become the advanced API. Until it exists, the SDK's value over TFHE-rs is
-  modest.
+* Follow-up done: the default facade (`Fhe`, `FheEvaluator`) is implemented over the current
+  types, which are now the advanced API; see [ARCHITECTURE.md](ARCHITECTURE.md). It adds no
+  measurable performance cost (it delegates to the same evaluator).

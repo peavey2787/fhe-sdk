@@ -11,31 +11,36 @@
 //! * **Safe, versioned serialization** inside an [`fhe_envelope`] frame, always through TFHE-rs
 //!   size-limited, parameter-conformant deserialization.
 //!
-//! Homomorphic operations are TFHE-rs's own: [`Evaluation::input`] hands out the native TFHE-rs
-//! type (for example [`tfhe::FheUint32`]) so every TFHE-rs operator stays available.
+//! # Default API
+//!
+//! [`Fhe`] is the simple entry point: encrypt, compute, decrypt, export.
 //!
 //! ```no_run
-//! use fhe_tfhe::{ClientKeys, Limits, Profile, ServerKeyPackage};
-//! use tfhe::FheUint32;
+//! use fhe_tfhe::{Fhe, FheEvaluator};
 //!
 //! # fn main() -> Result<(), fhe_tfhe::FheError> {
-//! let limits = Limits::default();
-//! // Client: generate keys, ship the server key and ciphertexts.
-//! let client = ClientKeys::generate(Profile::Integer2x2Tuniform128)?;
-//! let server_key = client.server_key().to_bytes(&limits)?;
-//! let a = client.encrypt::<FheUint32>(20).to_bytes(&limits)?;
-//! let b = client.encrypt::<FheUint32>(22).to_bytes(&limits)?;
+//! let fhe = Fhe::recommended()?;
+//! let a = fhe.encrypt(20u32);
+//! let b = fhe.encrypt(22u32);
+//! let sum = fhe.combine(&a, &b, |a, b| a + b)?;
+//! assert_eq!(fhe.decrypt(&sum)?, 42);
 //!
-//! // Server: no secret key anywhere in this half.
-//! let evaluator = ServerKeyPackage::from_bytes(&server_key, &limits)?.into_evaluator();
-//! let (a, b) = (fhe_tfhe::Ciphertext::<FheUint32>::from_bytes(&a, &limits)?,
-//!               fhe_tfhe::Ciphertext::<FheUint32>::from_bytes(&b, &limits)?);
-//! let sum = evaluator.evaluate(|eval| eval.output(eval.input(&a)? + eval.input(&b)?))?;
-//!
-//! // Client again.
-//! assert_eq!(client.decrypt(&sum)?, 42);
+//! // Let someone else compute without giving them the secret key:
+//! let key = fhe.export_evaluation_key()?;
+//! let remote = FheEvaluator::from_evaluation_key(&key)?;
+//! let input = remote.import_ciphertext::<u32>(&fhe.serialize(&a)?)?;
+//! let doubled = remote.serialize(&remote.map(&input, |x| x * 2u32)?)?;
+//! assert_eq!(fhe.decrypt(&fhe.import_ciphertext::<u32>(&doubled)?)?, 40);
 //! # Ok(()) }
 //! ```
+//!
+//! Inside `map`, `combine` and `evaluate` the closures receive native TFHE-rs types (for
+//! example [`tfhe::FheUint32`]), so every TFHE-rs operator stays available.
+//!
+//! # Advanced API
+//!
+//! [`ClientKeys`], [`ServerKeyPackage`], [`Evaluator`] and [`Ciphertext`] expose the roles and
+//! objects explicitly for callers that manage key distribution themselves.
 //!
 //! FHE protects the confidentiality of inputs during computation. It does **not** prove the
 //! evaluator computed the requested function, and it is not a zero-knowledge proof system.
@@ -51,6 +56,7 @@ mod ciphertext;
 mod client;
 mod codec;
 mod error;
+mod facade;
 mod profile;
 mod server;
 mod value;
@@ -59,6 +65,7 @@ pub use ciphertext::Ciphertext;
 pub use client::ClientKeys;
 pub use codec::Limits;
 pub use error::FheError;
+pub use facade::{Encrypted, Fhe, FheEvaluator, Plaintext};
 pub use fhe_envelope::KeyId;
 pub use profile::{Profile, ProfileInfo};
 pub use server::{Evaluation, Evaluator, ServerKeyPackage};

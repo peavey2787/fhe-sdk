@@ -42,6 +42,10 @@ known to this project (see [ASSESSMENT.md](ASSESSMENT.md)).
   deliberately nesting two evaluators' scopes can compute on a value under the wrong server key.
   The output tag check catches values carrying a foreign tag, but the SDK cannot detect every
   misuse of native values. Do not nest scopes of different evaluators.
+* `Fhe` (default API) holds the secret key and, once it computes locally, the evaluation key in
+  the same process. That is correct for a single owner computing on their own data; it gives no
+  confidentiality against whoever runs that process. Hand computation to others only through
+  `export_evaluation_key()` and `FheEvaluator`.
 * The decryption failure probability (2^-128 per bootstrap, vendor estimate) is not zero.
 * Integer types wrap on overflow (TFHE-rs semantics); the SDK does not add overflow detection.
 * Timing: TFHE-rs operations on ciphertexts are data-independent by design, but this SDK makes no
